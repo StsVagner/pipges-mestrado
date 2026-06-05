@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explorador de Prioris — Gamma & Poisson</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #F5F4F0;
+    color: #2C2C2A;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #5F5E5A;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: #fff;
+    border: 0.5px solid rgba(0,0,0,0.12);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 14px;
+  }
+
+  .sec-title {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: #888780;
+    margin-bottom: 14px;
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 32px;
+  }
+
+  .ctrl-group-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: #5F5E5A;
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 0.5px solid rgba(0,0,0,0.08);
+  }
+
+  .ctrl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .ctrl label {
+    font-size: 13px;
+    color: #5F5E5A;
+    min-width: 140px;
+  }
+  .ctrl input[type=range] {
+    flex: 1;
+    accent-color: #185FA5;
+    height: 4px;
+    cursor: pointer;
+  }
+  .ctrl .val {
+    font-size: 13px;
+    font-weight: 500;
+    min-width: 38px;
+    text-align: right;
+    color: #2C2C2A;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .chart-card {
+    background: #fff;
+    border: 0.5px solid rgba(0,0,0,0.12);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: #2C2C2A;
+    margin-bottom: 2px;
+  }
+  .formula-box {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 11px;
+    background: #F5F4F0;
+    padding: 5px 10px;
+    border-radius: 6px;
+    color: #5F5E5A;
+    margin-bottom: 12px;
+  }
+
+  canvas { width: 100% !important; }
+
+  .stat-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .stat {
+    flex: 1;
+    background: #F5F4F0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .stat .slabel {
+    font-size: 10px;
+    color: #888780;
+    margin-bottom: 3px;
+  }
+  .stat .sval {
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .blue  { color: #185FA5; }
+  .teal  { color: #0F6E56; }
+  .amber { color: #854F0B; }
+
+  .legend-row {
+    display: flex;
+    gap: 14px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #5F5E5A;
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .legend-line {
+    width: 18px;
+    height: 2px;
+    flex-shrink: 0;
+  }
+  .legend-rect {
+    width: 12px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .presets-card {
+    background: #fff;
+    border: 0.5px solid rgba(0,0,0,0.12);
+    border-radius: 12px;
+    padding: 16px 22px;
+  }
+  .preset-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 0.5px solid rgba(0,0,0,0.18);
+    background: #fff;
+    color: #2C2C2A;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  button:hover { background: #F5F4F0; }
+  button:active { transform: scale(0.98); }
+  button.primary {
+    background: #185FA5;
+    color: #fff;
+    border-color: #185FA5;
+  }
+  button.primary:hover { background: #0C447C; }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .badge-blue  { background: #E6F1FB; color: #0C447C; }
+  .badge-teal  { background: #E1F5EE; color: #085041; }
+
+  hr { border: none; border-top: 0.5px solid rgba(0,0,0,0.08); margin: 14px 0; }
+
+  @media (max-width: 700px) {
+    .controls-grid, .charts-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Explorador de Prioris — Distribuições do Modelo</h1>
+<p class="subtitle">
+  Modelo de ponto de mudança em desastres de minas de carvão (Reino Unido, 1851–1962) &nbsp;·&nbsp;
+  Mexa nos sliders para ver o impacto dos hiperparâmetros nas distribuições Gamma e Poisson.
+</p>
+
+<!-- Controles -->
+<div class="card">
+  <p class="sec-title">Parâmetros</p>
+  <div class="controls-grid">
+    <div>
+      <p class="ctrl-group-title">Gamma(<em>a</em>, α) — priori de λ₁ e λ₂</p>
+      <div class="ctrl">
+        <label>Forma <em>a</em> (shape)</label>
+        <input type="range" id="shape" min="0.5" max="10" step="0.5" value="3">
+        <span class="val" id="shape-out">3.0</span>
+      </div>
+      <div class="ctrl">
+        <label>Taxa <em>α</em> (rate)</label>
+        <input type="range" id="rate" min="0.5" max="10" step="0.5" value="1">
+        <span class="val" id="rate-out">1.0</span>
+      </div>
+    </div>
+    <div>
+      <p class="ctrl-group-title">Poisson(λ) — verossimilhança</p>
+      <div class="ctrl">
+        <label>Taxa <em>λ</em></label>
+        <input type="range" id="lam" min="0.5" max="10" step="0.5" value="3">
+        <span class="val" id="lam-out">3.0</span>
+      </div>
+      <div class="ctrl">
+        <label>Credibilidade IC</label>
+        <input type="range" id="cred" min="0.80" max="0.99" step="0.01" value="0.95">
+        <span class="val" id="cred-out">95%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Gráficos -->
+<div class="charts-grid">
+
+  <!-- Gamma -->
+  <div class="chart-card">
+    <p class="chart-title">Distribuição Gamma(<em>a</em>, α) <span class="badge badge-blue">priori de λ</span></p>
+    <div class="formula-box" id="gamma-formula">Gamma(3, 1) — média = 3.00, moda = 2.00</div>
+    <canvas id="cGamma" height="220"></canvas>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-line" style="background:#185FA5;"></div> Densidade</div>
+      <div class="legend-item"><div class="legend-rect" style="background:rgba(15,110,86,0.2); border:1px solid rgba(15,110,86,0.4);"></div> IC credibilidade</div>
+      <div class="legend-item"><div class="legend-line" style="background:#BA7517; border-top: 2px dashed #BA7517; height:0;"></div> Limites IC</div>
+      <div class="legend-item"><div class="legend-line" style="background:#A32D2D; border-top: 2px dotted #A32D2D; height:0;"></div> Média</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="slabel">Média E[λ]</div><div class="sval blue" id="g-mean">—</div></div>
+      <div class="stat"><div class="slabel">Moda</div><div class="sval" id="g-mode">—</div></div>
+      <div class="stat"><div class="slabel">IC inf</div><div class="sval teal" id="g-low">—</div></div>
+      <div class="stat"><div class="slabel">IC sup</div><div class="sval amber" id="g-up">—</div></div>
+    </div>
+  </div>
+
+  <!-- Poisson -->
+  <div class="chart-card">
+    <p class="chart-title">Distribuição Poisson(λ) <span class="badge badge-teal">verossimilhança</span></p>
+    <div class="formula-box" id="pois-formula">Poisson(3) — média = 3.0, variância = 3.0</div>
+    <canvas id="cPoisson" height="220"></canvas>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-rect" style="background:#185FA5cc;"></div> Dentro do IC</div>
+      <div class="legend-item"><div class="legend-rect" style="background:rgba(136,135,128,0.35);"></div> Fora do IC</div>
+      <div class="legend-item"><div class="legend-line" style="background:#A32D2D; border-top: 2px dotted #A32D2D; height:0;"></div> Média λ</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="slabel">Média E[X]</div><div class="sval blue" id="p-mean">—</div></div>
+      <div class="stat"><div class="slabel">Variância</div><div class="sval" id="p-var">—</div></div>
+      <div class="stat"><div class="slabel">IC inf</div><div class="sval teal" id="p-low">—</div></div>
+      <div class="stat"><div class="slabel">IC sup</div><div class="sval amber" id="p-up">—</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Presets -->
+<div class="presets-card">
+  <p class="sec-title" style="margin-bottom:10px;">Cenários do modelo</p>
+  <div class="preset-btns">
+    <button class="primary" onclick="setPreset(3, 1, 3.1, 0.95)">λ₁ estimado — antes de 1889</button>
+    <button onclick="setPreset(3, 1, 0.95, 0.95)">λ₂ estimado — após 1889</button>
+    <button onclick="setPreset(1, 1, 3, 0.95)">Priori fraca (a = 1)</button>
+    <button onclick="setPreset(8, 2, 3, 0.95)">Priori forte (a = 8)</button>
+    <button onclick="setPreset(3, 10, 3, 0.95)">α grande (concentra em 0)</button>
+    <button onclick="setPreset(10, 10, 1, 0.99)">IC 99% — λ₂</button>
+  </div>
+  <hr>
+  <p style="font-size:12px; color:#888780; line-height:1.6;">
+    <strong style="color:#2C2C2A;">Modelo:</strong>
+    X<sub>j</sub> ~ Poisson(λ₁) para j ≤ K &nbsp;|&nbsp; X<sub>j</sub> ~ Poisson(λ₂) para j > K &nbsp;·&nbsp;
+    λ₁, λ₂ | α ~ Gamma(a, α) &nbsp;·&nbsp; α ~ Gamma(10, 10) &nbsp;·&nbsp; K ~ Uniforme{1,…,111}
+  </p>
+</div>
+
+<script>
+function gammaLn(z) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091,
+             -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let x = z, y = z, tmp = x + 5.5;
+  tmp -= (x + 0.5) * Math.log(tmp);
+  let ser = 1.000000000190015;
+  for (let j = 0; j < 6; j++) ser += c[j] / ++y;
+  return -tmp + Math.log(2.5066282746310005 * ser / x);
+}
+
+function gammaPDF(x, a, rate) {
+  if (x <= 0) return 0;
+  return Math.exp((a - 1) * Math.log(x) - x * rate + a * Math.log(rate) - gammaLn(a));
+}
+
+function regularizedGammaP(a, x) {
+  if (x <= 0) return 0;
+  if (x < a + 1) {
+    let ap = a, del = 1 / a, sum = del;
+    for (let i = 0; i < 300; i++) {
+      ap++; del *= x / ap; sum += del;
+      if (Math.abs(del) < Math.abs(sum) * 1e-12) break;
+    }
+    return sum * Math.exp(-x + a * Math.log(x) - gammaLn(a));
+  } else {
+    let b = x + 1 - a, c = 1e30, d = 1 / b, h = d;
+    for (let i = 1; i <= 300; i++) {
+      const an = -i * (i - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < 1e-30) d = 1e-30;
+      c = b + an / c;   if (Math.abs(c) < 1e-30) c = 1e-30;
+      d = 1 / d; const del2 = d * c; h *= del2;
+      if (Math.abs(del2 - 1) < 1e-12) break;
+    }
+    return 1 - Math.exp(-x + a * Math.log(x) - gammaLn(a)) * h;
+  }
+}
+
+function gammaQuantile(p, a, scale) {
+  if (p <= 0) return 0;
+  if (p >= 1) return a * scale * 20;
+  let lo = 0, hi = a * scale * 15 + 5, mid;
+  for (let i = 0; i < 100; i++) {
+    mid = (lo + hi) / 2;
+    if (regularizedGammaP(a, mid / scale) < p) lo = mid; else hi = mid;
+  }
+  return mid;
+}
+
+function poissonPMF(k, lam) {
+  if (k < 0) return 0;
+  return Math.exp(k * Math.log(lam) - lam - gammaLn(k + 1));
+}
+
+function poissonQuantile(p, lam) {
+  let k = 0, cum = 0;
+  while (k < 1000) { cum += poissonPMF(k, lam); if (cum >= p) return k; k++; }
+  return k;
+}
+
+let gChart = null, pChart = null;
+
+function update() {
+  const a    = parseFloat(document.getElementById('shape').value);
+  const rate = parseFloat(document.getElementById('rate').value);
+  const lam  = parseFloat(document.getElementById('lam').value);
+  const cred = parseFloat(document.getElementById('cred').value);
+  const alpha = (1 - cred) / 2;
+  const scale = 1 / rate;
+
+  document.getElementById('shape-out').textContent = a.toFixed(1);
+  document.getElementById('rate-out').textContent  = rate.toFixed(1);
+  document.getElementById('lam-out').textContent   = lam.toFixed(2);
+  document.getElementById('cred-out').textContent  = Math.round(cred * 100) + '%';
+
+  const mean_g = a / rate;
+  const mode_g = a > 1 ? (a - 1) / rate : 0;
+  const lo_g   = gammaQuantile(alpha, a, scale);
+  const hi_g   = gammaQuantile(1 - alpha, a, scale);
+
+  document.getElementById('g-mean').textContent = mean_g.toFixed(3);
+  document.getElementById('g-mode').textContent = mode_g.toFixed(3);
+  document.getElementById('g-low').textContent  = lo_g.toFixed(3);
+  document.getElementById('g-up').textContent   = hi_g.toFixed(3);
+  document.getElementById('gamma-formula').textContent =
+    `Gamma(${a.toFixed(1)}, ${rate.toFixed(1)}) — média = ${mean_g.toFixed(3)}, moda = ${mode_g.toFixed(3)}`;
+
+  const xMax = Math.max(hi_g * 1.35, mean_g * 3.5, 3);
+  const pts = 400;
+  const gX = [], gY = [], gFill = [];
+  for (let i = 0; i <= pts; i++) {
+    const xi = xMax * i / pts;
+    gX.push(+xi.toFixed(4));
+    const yi = gammaPDF(xi, a, rate);
+    gY.push(+yi.toFixed(6));
+    gFill.push((xi >= lo_g && xi <= hi_g) ? +yi.toFixed(6) : 0);
+  }
+
+  const lo_p = poissonQuantile(alpha, lam);
+  const hi_p = poissonQuantile(1 - alpha, lam);
+  const kmax = Math.max(Math.ceil(lam + 5 * Math.sqrt(lam)) + 1, 20);
+  const pK = [], pPMF = [], pColors = [];
+  for (let k = 0; k <= kmax; k++) {
+    pK.push(k);
+    const pmf = poissonPMF(k, lam);
+    pPMF.push(+pmf.toFixed(6));
+    pColors.push(k >= lo_p && k <= hi_p ? '#185FA5cc' : 'rgba(136,135,128,0.35)');
+  }
+
+  document.getElementById('p-mean').textContent = lam.toFixed(3);
+  document.getElementById('p-var').textContent  = lam.toFixed(3);
+  document.getElementById('p-low').textContent  = lo_p;
+  document.getElementById('p-up').textContent   = hi_p;
+  document.getElementById('pois-formula').textContent =
+    `Poisson(${lam.toFixed(2)}) — média = ${lam.toFixed(2)}, variância = ${lam.toFixed(2)}`;
+
+  const BLUE = '#185FA5', TEAL = '#0F6E56', AMBER = '#BA7517', RED = '#A32D2D';
+  const axisColor = '#888780';
+  const gridColor = 'rgba(0,0,0,0.07)';
+  const axisOpts = {
+    ticks: { color: axisColor, font: { size: 11 } },
+    grid:  { color: gridColor }
+  };
+
+  if (gChart) gChart.destroy();
+  gChart = new Chart(document.getElementById('cGamma').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: gX,
+      datasets: [
+        {
+          label: 'IC ' + Math.round(cred * 100) + '%',
+          data: gFill,
+          fill: true,
+          backgroundColor: 'rgba(15,110,86,0.18)',
+          borderColor: 'transparent',
+          pointRadius: 0,
+          tension: 0.3,
+          order: 2
+        },
+        {
+          label: 'Densidade',
+          data: gY,
+          fill: false,
+          borderColor: BLUE,
+          borderWidth: 2.5,
+          pointRadius: 0,
+          tension: 0.3,
+          order: 1
+        },
+        {
+          label: 'IC inf',
+          data: gX.map(x => x === lo_g.toFixed(4) ? Math.max(...gY) : null),
+          borderColor: AMBER,
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          order: 0
+        },
+        {
+          label: 'Média',
+          data: gX.map(x => Math.abs(x - mean_g) < xMax / pts * 1.5 ? Math.max(...gY) * 1.05 : null),
+          borderColor: RED,
+          borderWidth: 1.5,
+          borderDash: [2, 3],
+          pointRadius: 0,
+          order: 0
+        }
+      ]
+    },
+    options: {
+      animation: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: v => 'f(x) = ' + v.raw.toFixed(5) } } },
+      scales: {
+        x: { ...axisOpts, title: { display: true, text: 'λ', color: axisColor, font: { size: 12 } }, ticks: { ...axisOpts.ticks, maxTicksLimit: 7 } },
+        y: { ...axisOpts, title: { display: true, text: 'densidade', color: axisColor, font: { size: 12 } } }
+      }
+    }
+  });
+
+  if (pChart) pChart.destroy();
+  pChart = new Chart(document.getElementById('cPoisson').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: pK,
+      datasets: [
+        {
+          label: 'P(X = k)',
+          data: pPMF,
+          backgroundColor: pColors,
+          borderWidth: 0,
+          borderRadius: 3
+        },
+        {
+          type: 'line',
+          label: 'Média λ',
+          data: pK.map(() => null),
+          borderColor: RED,
+          borderWidth: 0,
+          pointRadius: 0
+        }
+      ]
+    },
+    options: {
+      animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: v => 'P(X = ' + v.label + ') = ' + v.raw.toFixed(5) } },
+        annotation: {}
+      },
+      scales: {
+        x: { ...axisOpts, title: { display: true, text: 'k (nº de desastres)', color: axisColor, font: { size: 12 } } },
+        y: { ...axisOpts, title: { display: true, text: 'probabilidade', color: axisColor, font: { size: 12 } } }
+      }
+    }
+  });
+
+  const pCtx = document.getElementById('cPoisson');
+  const meanX = lam;
+  pCtx._lamLine = meanX;
+}
+
+function setPreset(a, rate, lam, cred) {
+  document.getElementById('shape').value = a;
+  document.getElementById('rate').value  = rate;
+  document.getElementById('lam').value   = lam;
+  document.getElementById('cred').value  = cred;
+  update();
+}
+
+['shape', 'rate', 'lam', 'cred'].forEach(id =>
+  document.getElementById(id).addEventListener('input', update)
+);
+
+update();
+</script>
+</body>
+</html>
